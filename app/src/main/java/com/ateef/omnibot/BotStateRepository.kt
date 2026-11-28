@@ -42,13 +42,11 @@ object BotStateRepository {
   }
 
   fun updatePermissions(
-    accessibilityEnabled: Boolean,
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
   ) {
     _uiState.update { state ->
       state.copy(
-        isAccessibilityEnabled = accessibilityEnabled,
         isOverlayPermissionGranted = overlayGranted,
         isNotificationsGranted = notificationsGranted,
       )

@@ -7,7 +7,6 @@ interface GameStrategy {
 
   suspend fun executeCycle(
     captureFrame: () -> Bitmap?,
-    accessibilityService: BotAccessibilityService,
     calibrationMultiplier: Float,
     isActive: () -> Boolean,
     onTelemetry:

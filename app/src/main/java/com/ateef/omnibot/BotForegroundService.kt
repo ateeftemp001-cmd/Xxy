@@ -123,7 +123,6 @@ class BotForegroundService : Service() {
           onToggleActive = {
             val nowActive = BotStateRepository.toggleBotActive()
             if (!nowActive) {
-              BotAccessibilityService.instance?.releaseHold()
               strategy.reset()
               debugOverlayView?.updateGeometry(DebugGeometry())
             }
@@ -148,25 +147,8 @@ class BotForegroundService : Service() {
             continue
           }
 
-          val accessibility = BotAccessibilityService.instance
-          if (accessibility == null) {
-            BotStateRepository.setBotActive(false)
-            BotStateRepository.updateStatus("Accessibility service disconnected")
-            mainHandler.post {
-              Toast.makeText(
-                  this@BotForegroundService,
-                  "Enable OmniBot Accessibility Service first",
-                  Toast.LENGTH_SHORT,
-                )
-                .show()
-            }
-            delay(300L)
-            continue
-          }
-
           strategy.executeCycle(
             captureFrame = { screenCaptureManager.acquireLatestBitmap() },
-            accessibilityService = accessibility,
             calibrationMultiplier = BotStateRepository.uiState.value.calibrationMultiplier,
             isActive = {
               isActive &&
@@ -230,7 +212,6 @@ class BotForegroundService : Service() {
 
   private fun stopServiceCleanly() {
     BotStateRepository.setBotActive(false)
-    BotAccessibilityService.instance?.releaseHold()
 
     botLoopJob?.cancel()
     botLoopJob = null
@@ -267,7 +248,6 @@ class BotForegroundService : Service() {
   }
 
   override fun onDestroy() {
-    BotAccessibilityService.instance?.releaseHold()
     botLoopJob?.cancel()
     recordingTimerJob?.cancel()
     floatingHud?.dismiss()

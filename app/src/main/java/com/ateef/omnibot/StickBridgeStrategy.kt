@@ -1,7 +1,6 @@
 package com.ateef.omnibot
 
 import android.graphics.Bitmap
-import android.os.SystemClock
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -11,20 +10,14 @@ class StickBridgeStrategy : GameStrategy {
 
   override val name: String = "DAY 1: STICK BRIDGE"
 
-  private var consecutiveMissingPillarFrames = 0
-  private var firstMissingFrameMs = 0L
-
   private var rowPixelBuffer = IntArray(0)
-  private var livePatchBuffer = IntArray(0)
 
   override fun reset() {
-    consecutiveMissingPillarFrames = 0
-    firstMissingFrameMs = 0L
+    // Visual circle tracking only; no gesture state to clear.
   }
 
   override suspend fun executeCycle(
     captureFrame: () -> Bitmap?,
-    accessibilityService: BotAccessibilityService,
     calibrationMultiplier: Float,
     isActive: () -> Boolean,
     onTelemetry:
@@ -45,7 +38,7 @@ class StickBridgeStrategy : GameStrategy {
 
     val frame = captureFrame()
     if (frame == null) {
-      delay(60L)
+      delay(40L)
       return
     }
 
@@ -57,7 +50,6 @@ class StickBridgeStrategy : GameStrategy {
     var bestCenterX = -1
     var bestRowCount = 0
     var startX = -1
-    var fallenBridgeDetected = false
 
     try {
       screenW = frame.width
@@ -141,74 +133,24 @@ class StickBridgeStrategy : GameStrategy {
           }
         }
       }
-
-      // 3. Fallen-Bridge Ignore Guard
-      if (startX > 0 && bestCenterX > startX + 25) {
-        val midX = (startX + bestCenterX) / 2
-        val gapLeft = (midX - 15).coerceAtLeast(0)
-        val gapRight = (midX + 15).coerceAtMost(screenW - 1)
-        val gapTop = (bestY - 4).coerceAtLeast(0)
-        val gapBottom = (bestY + 4).coerceAtMost(screenH - 1)
-        val gapW = gapRight - gapLeft + 1
-        val gapH = gapBottom - gapTop + 1
-
-        var bridgeYellowCount = 0
-        for (gy in gapTop..gapBottom) {
-          frame.getPixels(rowPixelBuffer, 0, screenW, gapLeft, gy, gapW, 1)
-          for (i in 0 until gapW) {
-            if (isGoldenYellow(rowPixelBuffer[i])) {
-              bridgeYellowCount++
-              if (bridgeYellowCount >= 4) {
-                fallenBridgeDetected = true
-                break
-              }
-            }
-          }
-          if (fallenBridgeDetected) break
-        }
-      }
     } finally {
       frame.recycle()
     }
 
-    // 5. Safe Game-Over Auto-Replay Detection (only when pillar detection fails)
     if (bestCenterX <= 0 || startX <= 0 || bestCenterX <= startX + 25) {
       onDebugGeometry(DebugGeometry(scanTop = scanTop, scanBottom = scanBottom, hasTarget = false))
-      if (consecutiveMissingPillarFrames == 0) {
-        firstMissingFrameMs = SystemClock.elapsedRealtime()
-      }
-      consecutiveMissingPillarFrames++
-
-      val elapsedMissingMs = SystemClock.elapsedRealtime() - firstMissingFrameMs
-      if (consecutiveMissingPillarFrames >= 3 && elapsedMissingMs >= 600L) {
-        accessibilityService.tap(screenW * 0.50f, screenH * 0.62f)
-        consecutiveMissingPillarFrames = 0
-        firstMissingFrameMs = 0L
-        onTelemetry(0, 0, 0, 0L, "Game Over -> Auto-Replay", false)
-        delay(1400L)
-      } else {
-        delay(200L)
-      }
+      onTelemetry(0, 0, 0, 0L, "Scanning for pillars...", false)
+      delay(60L)
       return
     }
 
-    // Active pillars detected -> reset Game-Over counter immediately
-    consecutiveMissingPillarFrames = 0
-    firstMissingFrameMs = 0L
-
-    if (fallenBridgeDetected) {
-      onDebugGeometry(DebugGeometry(scanTop = scanTop, scanBottom = scanBottom, hasTarget = false))
-      onTelemetry(startX, bestCenterX, bestY, 0L, "Bridge crossing in progress...", false)
-      delay(250L)
-      return
-    }
-
-    // 4. Circle-Arc Geometry & Live Rising-Stick Top-Touch Release
+    // 3. Accurate Circle-Arc Geometry Overlay (visual guide only, no auto-touch)
     val rawRadius = bestCenterX - startX
     val radius = (rawRadius * (calibrationMultiplier / 1.20f)).roundToInt().coerceAtLeast(10)
     val circleTopY = max(20, bestY - radius)
     val maxTriggerY = max(20, bestY - 48)
     val triggerY = (circleTopY + 22).coerceIn(20, maxTriggerY)
+    val estimatedHoldMs = (radius * 1.45f).toLong().coerceIn(220L, 2400L)
 
     onDebugGeometry(
       DebugGeometry(
@@ -223,103 +165,21 @@ class StickBridgeStrategy : GameStrategy {
         hasTarget = true,
       )
     )
-
-    val maxSafeHoldMs = (radius * 1.45f).toLong().coerceIn(220L, 2400L)
-    val holdStarted =
-      accessibilityService.startHold(screenW * 0.50f, screenH * 0.80f, maxSafeHoldMs)
-    if (!holdStarted) {
-      delay(120L)
-      return
-    }
-
-    val holdStartNs = System.nanoTime()
-    val scanPatchLeft = (startX - 10).coerceIn(0, screenW - 1)
-    val scanPatchRight = (startX + 16).coerceIn(scanPatchLeft, screenW - 1)
-    val scanPatchTop = (triggerY - 8).coerceIn(0, screenH - 1)
-    val scanPatchBottom = (triggerY + 8).coerceIn(scanPatchTop, screenH - 1)
-    val patchW = scanPatchRight - scanPatchLeft + 1
-    val patchH = scanPatchBottom - scanPatchTop + 1
-    ensureLivePatchBuffer(patchW * patchH)
-
-    var released = false
-    try {
-      while (isActive()) {
-        val elapsedMs = (System.nanoTime() - holdStartNs) / 1_000_000L
-        if (elapsedMs >= maxSafeHoldMs) {
-          break
-        }
-
-        val liveFrame = captureFrame()
-        var touchedTop = false
-        if (liveFrame != null) {
-          try {
-            liveFrame.getPixels(
-              livePatchBuffer,
-              0,
-              patchW,
-              scanPatchLeft,
-              scanPatchTop,
-              patchW,
-              patchH,
-            )
-            for (idx in 0 until (patchW * patchH)) {
-              if (isGoldenYellow(livePatchBuffer[idx])) {
-                touchedTop = true
-                break
-              }
-            }
-          } finally {
-            liveFrame.recycle()
-          }
-        }
-
-        if (touchedTop) {
-          accessibilityService.releaseHold()
-          released = true
-          val actualHoldMs = ((System.nanoTime() - holdStartNs) / 1_000_000L).coerceAtLeast(1L)
-          onTelemetry(
-            startX,
-            bestCenterX,
-            bestY,
-            actualHoldMs,
-            "Released at ${actualHoldMs}ms",
-            true,
-          )
-          delay(actualHoldMs + 3200L)
-          return
-        }
-
-        delay(16L)
-      }
-    } finally {
-      if (!released) {
-        accessibilityService.releaseHold()
-      }
-    }
-
-    val fallbackHoldMs = ((System.nanoTime() - holdStartNs) / 1_000_000L).coerceAtLeast(1L)
     onTelemetry(
       startX,
       bestCenterX,
       bestY,
-      fallbackHoldMs,
-      if (isActive()) "Max hold cap (${fallbackHoldMs}ms)" else "Paused",
-      isActive(),
+      estimatedHoldMs,
+      "Circle locked (R=${radius}px)",
+      false,
     )
-    if (isActive()) {
-      delay(fallbackHoldMs + 3200L)
-    }
+
+    delay(33L)
   }
 
   private fun ensureRowBuffer(minSize: Int) {
     if (rowPixelBuffer.size < minSize) {
       rowPixelBuffer = IntArray(minSize)
-    }
-  }
-
-  private fun ensureLivePatchBuffer(minSize: Int) {
-    if (livePatchBuffer.size < minSize) {
-      livePatchBuffer = IntArray(minSize)
     }
   }
 

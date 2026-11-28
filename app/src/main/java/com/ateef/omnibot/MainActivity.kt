@@ -1,9 +1,7 @@
 package com.ateef.omnibot
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,7 +38,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -159,14 +155,13 @@ class MainActivity : ComponentActivity() {
 
                   val (code, data) = BotStateRepository.getMediaProjectionResult()
                   if (
-                    !uiState.isAccessibilityEnabled ||
-                      !uiState.isOverlayPermissionGranted ||
+                    !uiState.isOverlayPermissionGranted ||
                       code != Activity.RESULT_OK ||
                       data == null
                   ) {
                     Toast.makeText(
                         context,
-                        "Complete all 3 permissions above before starting",
+                        "Complete all permissions above before starting",
                         Toast.LENGTH_SHORT,
                       )
                       .show()
@@ -186,9 +181,6 @@ class MainActivity : ComponentActivity() {
           OmniBotDashboard(
             uiState = uiState,
             contentPadding = innerPadding,
-            onOpenAccessibility = {
-              context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            },
             onOpenOverlaySettings = {
               val intent =
                 Intent(
@@ -210,7 +202,6 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun refreshPermissionStates(context: Context) {
-    val accessibilityOk = isAccessibilityServiceEnabled(context)
     val overlayOk = Settings.canDrawOverlays(context)
     val notificationsOk =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -220,38 +211,9 @@ class MainActivity : ComponentActivity() {
         true
       }
     BotStateRepository.updatePermissions(
-      accessibilityEnabled = accessibilityOk,
       overlayGranted = overlayOk,
       notificationsGranted = notificationsOk,
     )
-  }
-
-  private fun isAccessibilityServiceEnabled(context: Context): Boolean {
-    if (BotAccessibilityService.isConnected()) return true
-    val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-    val expectedComponent = ComponentName(context, BotAccessibilityService::class.java)
-    val enabledServices =
-      am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        ?: emptyList()
-    if (
-      enabledServices.any {
-        val info = it.resolveInfo?.serviceInfo
-        info != null &&
-          info.packageName == expectedComponent.packageName &&
-          info.name == expectedComponent.className
-      }
-    ) {
-      return true
-    }
-
-    val enabledSetting =
-      Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-      ) ?: return false
-    return enabledSetting.split(':').any {
-      ComponentName.unflattenFromString(it) == expectedComponent
-    }
   }
 }
 
@@ -259,7 +221,6 @@ class MainActivity : ComponentActivity() {
 private fun OmniBotDashboard(
   uiState: BotUiState,
   contentPadding: PaddingValues,
-  onOpenAccessibility: () -> Unit,
   onOpenOverlaySettings: () -> Unit,
   onRequestScreenCapture: () -> Unit,
 ) {
@@ -280,16 +241,6 @@ private fun OmniBotDashboard(
         style = MaterialTheme.typography.labelMedium,
         color = CyanPrimary,
         modifier = Modifier.padding(top = 4.dp),
-      )
-
-      PermissionSetupCard(
-        icon = Icons.Rounded.AccessibilityNew,
-        title = "Accessibility Gesture Engine",
-        subtitle = "Allows OmniBot to perform timed hold & release strokes without root.",
-        isGranted = uiState.isAccessibilityEnabled,
-        buttonLabel = if (uiState.isAccessibilityEnabled) "Configured" else "Enable Service",
-        testTag = "btn_accessibility_permission",
-        onClick = onOpenAccessibility,
       )
 
       PermissionSetupCard(

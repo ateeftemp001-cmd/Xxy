@@ -13,7 +13,6 @@ data class DebugGeometry(
 )
 
 data class BotUiState(
-  val isAccessibilityEnabled: Boolean = false,
   val isOverlayPermissionGranted: Boolean = false,
   val isMediaProjectionGranted: Boolean = false,
   val isNotificationsGranted: Boolean = true,
@@ -33,5 +32,5 @@ data class BotUiState(
   val lastSavedVideoMessage: String? = null,
 ) {
   val allPermissionsReady: Boolean
-    get() = isAccessibilityEnabled && isOverlayPermissionGranted && isMediaProjectionGranted
+    get() = isOverlayPermissionGranted && isMediaProjectionGranted
 }
