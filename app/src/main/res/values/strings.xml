@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">OmniBot</string>
+    <string name="accessibility_service_label">OmniBot Gesture Engine</string>
+    <string name="accessibility_service_description">Performs timed touch-and-release bridge gestures on screen for the Stick-Bridge vision bot.</string>
+    <string name="notification_channel_name">OmniBot Vision HUD</string>
+    <string name="notification_channel_description">Active screen capture and floating HUD service for OmniBot.</string>
+    <string name="notification_title">OmniBot Overlay Active</string>
+    <string name="notification_text">Computer-vision HUD and screen capture ready.</string>
+    <string name="action_stop">Stop</string>
+    <string name="hero_banner_cd">OmniBot Stick-Bridge targeting HUD banner</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_missing">Required</string>
+    <string name="saved_video_toast">Saved video in Movies/OmniBot</string>
+</resources>

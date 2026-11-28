@@ -1,0 +1,6 @@
+{
+  "name": "OmniBot",
+  "description": "Autonomous computer-vision game bot and floating screen-recording HUD for vertical Stick-Bridge mobile games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
