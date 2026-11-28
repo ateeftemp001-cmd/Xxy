@@ -46,7 +46,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonChecked
-import androidx.compose.material.icons.rounded.ScreenShare
+import androidx.compose.material.icons.automirrored.rounded.ScreenShare
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -303,7 +303,7 @@ private fun OmniBotDashboard(
       )
 
       PermissionSetupCard(
-        icon = Icons.Rounded.ScreenShare,
+        icon = Icons.AutoMirrored.Rounded.ScreenShare,
         title = "Screen Capture & MP4 Recorder",
         subtitle = "Captures real-time game frames via MediaProjection & saves 720p MP4 clips.",
         isGranted = uiState.isMediaProjectionGranted,
